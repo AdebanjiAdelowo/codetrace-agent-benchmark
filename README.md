@@ -34,13 +34,15 @@ It separates four quantities that are usually conflated:
 
 ## Agent configurations
 
-| ID | Configuration |
-|----|---------------|
-| A  | Standard agent baseline |
-| B  | Agent with a structured evidence ledger |
-| C  | Evidence ledger plus targeted evidence retrieval |
+| ID | Configuration | Status |
+|---|---|---|
+| A | Standard agent baseline | Implemented and exercised in offline simulation |
+| B | Agent with a structured evidence ledger | Planned |
+| C | Evidence ledger plus targeted evidence retrieval | Planned |
 
-Model, task set, tools, environment, and budgets are held constant across configurations.
+The comparison protocol holds model, task set, tools, environment, and budgets constant
+across configurations. See [project status](docs/STATUS.md) for completed validation and
+the latest recorded blockers. No live model results are recorded.
 
 ## Repository layout
 
@@ -81,10 +83,6 @@ uv run ruff check . && uv run mypy
 # Deterministic pipeline smoke run (no API calls): explores real SWE-bench Lite
 # repositories with a scripted policy and writes traces and predictions.
 uv run codetrace run --config configs/smoke_heuristic.yaml
-
-# Live model runs make paid API calls and require an explicit flag.
-uv sync --extra anthropic
-uv run codetrace run --config configs/pilot_anthropic.yaml --allow-paid
 ```
 
 Each experiment writes `runs/<experiment_id>/` containing an experiment manifest (code
@@ -122,6 +120,30 @@ uv run codetrace analyze --experiment-dir runs/<experiment_id>   # adjudicated s
 Evaluation with Docker needs an x86_64 host and substantial disk space; see
 [docs/RESOURCES.md](docs/RESOURCES.md). A manually triggered GitHub Actions workflow runs
 the known-answer check on a hosted x86_64 runner.
+
+## Frozen single-task pilot
+
+The v2 pilot targets `pytest-dev__pytest-11143` with configuration A. For the
+mock-transport simulation, use a checkout with the pinned task and base repository
+already cached:
+
+```bash
+uv sync --locked --extra anthropic
+HF_HUB_OFFLINE=1 uv run codetrace pilot \
+  --config experiments/pilot_A_pytest-11143_v2/experiment.yaml \
+  --simulate experiments/pilot_A_pytest-11143_v2/simulation.json
+```
+
+Append `--evaluate-docker` to grade the simulated patch with the official evaluator.
+Install both extras with `uv sync --locked --extra anthropic --extra eval` before
+grading. The Docker preflight requires a running daemon, 15 GiB of free disk, and the
+exact amd64 pytest evaluator image recorded in the freeze. The latest recorded
+preflight stopped because that image was missing.
+
+For a paid run, follow [the frozen pilot procedure](docs/PILOT.md). It requires a
+clean checkout, a successful Docker preflight, Anthropic credentials, and explicit
+paid authorization. The v2 configuration uses a $5 application-level estimate
+to guard requests. Provider billing may differ from that estimate.
 
 ## Documentation
 
